@@ -9,13 +9,18 @@ function App() {
   const [quantity, setQuantity] = useState(1);
   const [modifications, setModifications] = useState("");
 
-
+  const PRODUCTS = {
+    "Pulled Pork": 12000,
+    "Chicharrón": 12000,
+    "Vegetariana": 12000,
+  };
 
   const addItem = () => {
     const newItem = {
       product,
       quantity,
-      modifications
+      modifications,
+      unitPrice: PRODUCTS[product],
     };
 
     setItems([...items, newItem]);
@@ -39,6 +44,12 @@ function App() {
     setAddress("");
     setItems([]);
   };
+
+  const currentOrderTotal = items.reduce((total, item) => {
+    return total + (item.unitPrice * item.quantity);
+  }, 0);
+
+
 
   return (
     <div style={{ padding: "20px" }}>
@@ -93,33 +104,30 @@ function App() {
 
       <hr />
 
-      <h2>Pedidos</h2>
-      <h2>Pedidos</h2>
+      <h2>Pedido Actual</h2>
 
-      {orders.length === 0 ? (
-        <p>No hay pedidos aún</p>
+      {items.length === 0 ? (
+        <p>No hay productos agregados</p>
       ) : (
-        orders.map((order, index) => (
-          <div key={index} style={{ marginBottom: "10px" }}>
-            <h3>{order.client}</h3>
+        <>
+          {items.map((item, index) => (
+            <div key={index}>
+              <p>
+                {item.product} x {item.quantity}
+              </p>
 
-            <p>{order.address}</p>
-
-            {order.items.map((item, itemIndex) => (
-              <div key={itemIndex}>
+              {item.modifications && (
                 <p>
-                  {item.product} x {item.quantity}
+                  Modificaciones: {item.modifications}
                 </p>
+              )}
+            </div>
+          ))}
 
-                {item.modifications && (
-                  <p>
-                    Modificaciones: {item.modifications}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        ))
+          <h3>
+            Total Actual: ${currentOrderTotal.toLocaleString()}
+          </h3>
+        </>
       )}
     </div>
   );
