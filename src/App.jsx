@@ -2,26 +2,42 @@ import { useState } from "react";
 
 function App() {
   const [orders, setOrders] = useState([]);
-
+  const [items, setItems] = useState([]);
   const [client, setClient] = useState("");
   const [address, setAddress] = useState("");
   const [product, setProduct] = useState("Pulled Pork");
   const [quantity, setQuantity] = useState(1);
+  const [modifications, setModifications] = useState("");
+
+
+
+  const addItem = () => {
+    const newItem = {
+      product,
+      quantity,
+      modifications
+    };
+
+    setItems([...items, newItem]);
+
+    setModifications("");
+    setQuantity(1);
+
+  };
+
 
   const addOrder = () => {
     const newOrder = {
       client,
       address,
-      product,
-      quantity,
+      items,
     };
 
     setOrders([...orders, newOrder]);
 
-    // limpiar formulario
     setClient("");
     setAddress("");
-    setQuantity(1);
+    setItems([]);
   };
 
   return (
@@ -59,13 +75,25 @@ function App() {
           onChange={(e) => setQuantity(Number(e.target.value))}
         />
 
+        <input
+          type="text"
+          placeholder="Modificaciones"
+          value={modifications}
+          onChange={(e) => setModifications(e.target.value)}
+        />
+
+        <button onClick={addItem}>
+          Agregar Producto
+        </button>
+
         <button onClick={addOrder}>
-          Agregar Pedido
+          Crear Pedido
         </button>
       </div>
 
       <hr />
 
+      <h2>Pedidos</h2>
       <h2>Pedidos</h2>
 
       {orders.length === 0 ? (
@@ -74,10 +102,22 @@ function App() {
         orders.map((order, index) => (
           <div key={index} style={{ marginBottom: "10px" }}>
             <h3>{order.client}</h3>
+
             <p>{order.address}</p>
-            <p>
-              {order.product} x {order.quantity}
-            </p>
+
+            {order.items.map((item, itemIndex) => (
+              <div key={itemIndex}>
+                <p>
+                  {item.product} x {item.quantity}
+                </p>
+
+                {item.modifications && (
+                  <p>
+                    Modificaciones: {item.modifications}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         ))
       )}
