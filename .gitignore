@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Server data & env
+server/data/
+server/session.json
+.wwebjs_auth/
+.wwebjs_auth*
+.env
+.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
