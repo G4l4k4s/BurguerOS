@@ -5,6 +5,7 @@ import { Server } from "socket.io";
 import QRCode from "qrcode";
 import { startClient, onQr, onReady, onNewOrder, onPaused, getStatus, sendMessage, pauseClient, resumeClient } from "./whatsapp.js";
 import * as store from "./store.js";
+import * as inventory from "./inventory.js";
 
 const PORT = 3001;
 const app = express();
@@ -37,16 +38,28 @@ app.get("/api/orders", (_req, res) => {
   res.json(store.getAllOrders());
 });
 
+app.post("/api/orders", (req, res) => {
+  const order = store.createOrder(req.body);
+  io.emit("order:new", order);
+  res.json(order);
+});
+
 app.get("/api/orders/:id", (req, res) => {
   const order = store.getOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: "Pedido no encontrado" });
   res.json(order);
 });
 
-const STATUS_NOTIFICATIONS = {
-  preparing: "¡Tu pedido está siendo *preparado*! 🔥\n\nEn unos minutos estará listo.",
-  ready: "¡Tu pedido está *listo* para entregar! ✅\n\nPuedes pasar a recogerlo o enviar el domiciliario.",
-  delivered: "¡Tu pedido ha sido *entregado*! 🎉\n\nGracias por comprar en BurgerOS. ¡Vuelve pronto! 🍔",
+const STATUS_LABELS = {
+  preparing: "🔥 *PREPARADO*",
+  ready: "✅ *LISTO PARA ENTREGAR*",
+  delivered: "🎉 *ENTREGADO*",
+};
+
+const STATUS_DESCRIPTIONS = {
+  preparing: "Tu pedido está siendo preparado. En unos minutos estará listo.",
+  ready: "Tu pedido está listo. Puedes pasar a recogerlo o enviar el domiciliario.",
+  delivered: "Tu pedido ha sido entregado. ¡Gracias por tu compra!",
 };
 
 app.put("/api/orders/:id", async (req, res) => {
@@ -58,12 +71,25 @@ app.put("/api/orders/:id", async (req, res) => {
 
   io.emit("order:updated", updated);
 
-  if (updated.senderNumber && STATUS_NOTIFICATIONS[status]) {
+  if (updated.senderNumber && STATUS_LABELS[status]) {
+    const orderId = updated.id.slice(0, 6);
+    const itemsList = updated.items
+      .map(i => {
+        let line = `  • ${i.quantity}x ${i.product}`;
+        if (i.modifications) line += ` (${i.modifications})`;
+        line += ` — $${(i.unitPrice * i.quantity).toLocaleString("es-CO")}`;
+        return line;
+      })
+      .join("\n");
     const total = updated.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+
     const msg =
-      `🍔 *BurgerOS - Actualización de tu pedido*\n\n` +
+      `🍔 *BurgerOS — Pedido #${orderId}*\n\n` +
       `👤 ${updated.client}\n` +
-      STATUS_NOTIFICATIONS[status] + "\n\n" +
+      `📍 ${updated.address}\n\n` +
+      `${STATUS_LABELS[status]}\n` +
+      `${STATUS_DESCRIPTIONS[status]}\n\n` +
+      `📋 *Productos:*\n${itemsList}\n\n` +
       `💰 *Total:* $${total.toLocaleString("es-CO")}`;
 
     sendMessage(updated.senderNumber, msg).catch(err => {
@@ -107,6 +133,48 @@ app.get("/api/whatsapp/qr", async (_req, res) => {
   } catch {
     res.json({ qr: null, ready: false, message: "Error generando QR" });
   }
+});
+
+/* ── Inventory ── */
+
+app.get("/api/inventory/ingredients", (_req, res) => {
+  res.json(inventory.getIngredients());
+});
+
+app.post("/api/inventory/ingredients", (req, res) => {
+  const result = inventory.addIngredient(req.body);
+  if (!result) return res.status(400).json({ error: "El ingrediente ya existe" });
+  res.json(result);
+});
+
+app.put("/api/inventory/ingredients/:id", (req, res) => {
+  const result = inventory.updateIngredient(req.params.id, req.body);
+  if (!result) return res.status(404).json({ error: "Ingrediente no encontrado" });
+  res.json(result);
+});
+
+app.delete("/api/inventory/ingredients/:id", (req, res) => {
+  if (!inventory.deleteIngredient(req.params.id)) {
+    return res.status(404).json({ error: "Ingrediente no encontrado" });
+  }
+  res.json({ ok: true });
+});
+
+app.get("/api/inventory/recipes", (_req, res) => {
+  res.json(inventory.getRecipes());
+});
+
+app.put("/api/inventory/recipes/:product", (req, res) => {
+  const result = inventory.setRecipe(req.params.product, req.body.ingredients || []);
+  res.json(result);
+});
+
+app.post("/api/inventory/project", (req, res) => {
+  const { orders } = req.body;
+  if (!orders || !Array.isArray(orders)) {
+    return res.status(400).json({ error: "orders debe ser un array" });
+  }
+  res.json(inventory.project(orders));
 });
 
 /* ── Socket.io ── */

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { formatCurrency } from "../../utils/helpers";
 
-export default function CurrentOrder({ items, client, address, onSubmit, onRemoveItem, onUpdateItem }) {
+export default function CurrentOrder({ items, client, address, phone, onSubmit, onRemoveItem, onUpdateItem }) {
   const [editingId, setEditingId] = useState(null);
   const [editQty, setEditQty] = useState(1);
   const [editMods, setEditMods] = useState("");
@@ -34,6 +34,7 @@ export default function CurrentOrder({ items, client, address, onSubmit, onRemov
 
       {client && <p className="order-meta"><strong>Cliente:</strong> {client}</p>}
       {address && <p className="order-meta"><strong>Dirección:</strong> {address}</p>}
+      {phone && <p className="order-meta"><strong>Teléfono:</strong> {phone}</p>}
 
       <div className="item-list">
         {items.map((item, i) => (

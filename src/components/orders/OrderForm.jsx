@@ -8,8 +8,8 @@ const PRODUCTS = [
 ];
 
 export default function OrderForm({
-  client, address, errors,
-  onClientChange, onAddressChange,
+  client, address, phone, errors,
+  onClientChange, onAddressChange, onPhoneChange,
   onAddItem, onClearItems, items
 }) {
   const [product, setProduct] = useState(PRODUCTS[0].name);
@@ -95,6 +95,16 @@ export default function OrderForm({
           {localErrors.quantity && (
             <span className="error">{localErrors.quantity}</span>
           )}
+        </div>
+
+        <div className="field">
+          <label>Teléfono (opcional)</label>
+          <input
+            placeholder="Ej: 3027132510"
+            value={phone}
+            onChange={e => onPhoneChange(e.target.value)}
+          />
+          {errors.phone && <span className="error">{errors.phone}</span>}
         </div>
 
         <div className="field field-wide">

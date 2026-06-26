@@ -7,6 +7,7 @@ import OrderForm from "./components/orders/OrderForm";
 import CurrentOrder from "./components/orders/CurrentOrder";
 import OrderHistory from "./components/orders/OrderHistory";
 import LiveOrders from "./components/orders/LiveOrders";
+import InventoryPage from "./components/inventory/InventoryPage";
 import WhatsAppStatus from "./components/whatsapp/WhatsAppStatus";
 import "./App.css";
 
@@ -15,6 +16,7 @@ function App() {
   const [items, setItems] = useState([]);
   const [client, setClient] = useState("");
   const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
   const [activeTab, setActiveTab] = useState("nuevo");
   const [errors, setErrors] = useState({});
   const [backendOnline, setBackendOnline] = useState(false);
@@ -123,6 +125,9 @@ function App() {
       return;
     }
 
+    const raw = phone.trim().replace(/\D/g, "");
+    const senderNumber = raw.length >= 10 ? (raw.startsWith("57") ? raw : "57" + raw.replace(/^0+/, "")) : undefined;
+
     const order = {
       id: generateId(),
       client: client.trim(),
@@ -130,16 +135,21 @@ function App() {
       items: [...items],
       status: "pending",
       source: "local",
+      senderNumber,
       createdAt: Date.now(),
     };
 
     syncOrders(prev => [...prev, order]);
+    if (backendOnline) {
+      api.createOrder(order).catch(() => {});
+    }
     setItems([]);
     setClient("");
     setAddress("");
+    setPhone("");
     setErrors({});
     setActiveTab("historial");
-  }, [client, address, items, syncOrders]);
+  }, [client, address, phone, items, syncOrders, backendOnline]);
 
   const handleUpdateStatus = useCallback(async (orderId, status) => {
     if (backendOnline) {
@@ -240,6 +250,12 @@ function App() {
               )}
             </button>
             <button
+              className={`tab ${activeTab === "inventario" ? "active" : ""}`}
+              onClick={() => setActiveTab("inventario")}
+            >
+              Inventario
+            </button>
+            <button
               className={`tab ${activeTab === "historial" ? "active" : ""}`}
               onClick={() => setActiveTab("historial")}
             >
@@ -258,9 +274,11 @@ function App() {
             <OrderForm
               client={client}
               address={address}
+              phone={phone}
               errors={errors}
               onClientChange={(v) => { setClient(v); clearFieldError("client"); }}
               onAddressChange={(v) => { setAddress(v); clearFieldError("address"); }}
+              onPhoneChange={(v) => { setPhone(v); clearFieldError("phone"); }}
               onAddItem={handleAddItem}
               onClearItems={handleClearItems}
               items={items}
@@ -271,6 +289,7 @@ function App() {
                 items={items}
                 client={client}
                 address={address}
+                phone={phone}
                 onSubmit={handleCreateOrder}
                 onRemoveItem={handleRemoveItem}
                 onUpdateItem={handleUpdateItem}
@@ -285,6 +304,10 @@ function App() {
             onUpdateStatus={handleUpdateStatus}
             onDelete={handleDelete}
           />
+        )}
+
+        {activeTab === "inventario" && (
+          <InventoryPage orders={orders} />
         )}
 
         {activeTab === "historial" && (

@@ -111,6 +111,9 @@ function OrderCard({ order, onUpdateStatus }) {
       {order.source === "whatsapp" && (
         <span className="badge badge-whatsapp badge-sm">WhatsApp</span>
       )}
+      {order.senderNumber && (
+        <span className="badge badge-sm badge-phone">{order.senderNumber}</span>
+      )}
 
       <p className="live-address">{order.address}</p>
 

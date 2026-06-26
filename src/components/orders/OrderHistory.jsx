@@ -83,6 +83,9 @@ export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
                   {order.source === "whatsapp" && (
                     <span className="badge badge-whatsapp">WhatsApp</span>
                   )}
+                  {order.senderNumber && (
+                    <span className="badge badge-phone">{order.senderNumber}</span>
+                  )}
                 </div>
                 <span className="order-date">{formatDate(order.createdAt)}</span>
               </div>
