@@ -17,6 +17,7 @@ server/data/
 server/session.json
 .wwebjs_auth/
 .wwebjs_auth*
+.wwebjs_cache/
 .env
 .env.local
 

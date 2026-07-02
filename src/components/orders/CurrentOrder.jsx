@@ -1,23 +1,30 @@
+// Resumen del pedido actual antes de crearlo
+// Muestra los items agregados, permite editar cantidades/modificaciones, quitar items y confirmar
+
 import { useState } from "react";
 import { formatCurrency } from "../../utils/helpers";
 
-export default function CurrentOrder({ items, client, address, phone, onSubmit, onRemoveItem, onUpdateItem }) {
+export default function CurrentOrder({ items, client, address, phone, onSubmit, onCancel, onRemoveItem, onUpdateItem, isEditing }) {
+  // Estado local para la edición inline de un item
   const [editingId, setEditingId] = useState(null);
   const [editQty, setEditQty] = useState(1);
   const [editMods, setEditMods] = useState("");
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && !isEditing) return null;
 
+  // Total consolidado de todos los items
   const total = items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity, 0
   );
 
+  /** Inicia la edición de un item */
   const startEdit = (item) => {
     setEditingId(item.id);
     setEditQty(item.quantity);
     setEditMods(item.modifications || "");
   };
 
+  /** Guarda los cambios de la edición inline */
   const saveEdit = (item) => {
     if (editQty >= 1) {
       onUpdateItem(item.id, { ...item, quantity: editQty, modifications: editMods || undefined });
@@ -28,7 +35,7 @@ export default function CurrentOrder({ items, client, address, phone, onSubmit, 
   return (
     <div className="card">
       <div className="card-header">
-        <h2>Pedido Actual</h2>
+        <h2>{isEditing ? "Editando Pedido" : "Pedido Actual"}</h2>
         <span className="badge badge-info">{items.length} producto(s)</span>
       </div>
 
@@ -98,9 +105,16 @@ export default function CurrentOrder({ items, client, address, phone, onSubmit, 
 
       <div className="order-footer">
         <strong className="total">{formatCurrency(total)}</strong>
-        <button className="btn btn-primary" onClick={onSubmit}>
-          Crear Pedido
-        </button>
+        <div className="order-actions">
+          {isEditing && (
+            <button className="btn btn-sm btn-outline" onClick={onCancel}>
+              Cancelar
+            </button>
+          )}
+          <button className="btn btn-primary" onClick={onSubmit}>
+            {isEditing ? "Guardar Cambios" : "Crear Pedido"}
+          </button>
+        </div>
       </div>
     </div>
   );

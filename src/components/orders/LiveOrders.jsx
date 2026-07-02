@@ -1,6 +1,10 @@
+// Tablero Kanban de pedidos activos (pendientes y preparando)
+// Muestra dos columnas con tarjetas que se actualizan en tiempo real
+
 import { useState, useEffect } from "react";
 import { formatCurrency, formatDate } from "../../utils/helpers";
 
+// Etiquetas en español para cada estado
 const STATUS_LABELS = {
   pending: "Pendiente",
   preparing: "Preparando",
@@ -8,18 +12,24 @@ const STATUS_LABELS = {
   delivered: "Entregado",
 };
 
+// Mapa de transición de estados (de qué estado a cuál se puede avanzar)
 const NEXT_STATUS = {
   pending: "preparing",
   preparing: "ready",
 };
 
-export default function LiveOrders({ orders, onUpdateStatus, onDelete }) {
+export default function LiveOrders({ orders, onUpdateStatus, onDelete, onEdit, onBatchToPreparing }) {
+  // Filtra solo los pedidos activos (pendientes o en preparación)
   const active = orders.filter(
     o => o.status === "pending" || o.status === "preparing"
   );
 
   const pending = active.filter(o => o.status === "pending");
   const preparing = active.filter(o => o.status === "preparing");
+
+  const activeTotal = active.reduce(
+    (sum, o) => sum + o.items.reduce((s, i) => s + i.unitPrice * i.quantity, 0), 0
+  );
 
   if (active.length === 0) {
     return (
@@ -39,50 +49,72 @@ export default function LiveOrders({ orders, onUpdateStatus, onDelete }) {
         <h2>Pedidos Activos</h2>
         <span className="badge badge-warning">{pending.length} pendientes</span>
         <span className="badge badge-info">{preparing.length} preparando</span>
+        {pending.length > 1 && (
+          <button
+            className="btn btn-sm btn-primary"
+            onClick={() => onBatchToPreparing()}
+            style={{ marginLeft: "auto" }}
+          >
+            Preparar todos ({pending.length})
+          </button>
+        )}
       </div>
 
+      <ProductionSummary orders={active} />
+
       <div className="live-columns">
+        {/* Columna de pedidos pendientes */}
         <div className="live-col">
           <h3 className="live-col-title pending-title">
             Pendientes <span className="count">{pending.length}</span>
           </h3>
           <div className="live-col-body">
-            {pending.map(order => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onUpdateStatus={onUpdateStatus}
-                onDelete={onDelete}
-              />
-            ))}
+              {pending.map(order => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onUpdateStatus={onUpdateStatus}
+                  onDelete={onDelete}
+                  onEdit={onEdit}
+                />
+              ))}
           </div>
         </div>
 
+        {/* Columna de pedidos en preparación */}
         <div className="live-col">
           <h3 className="live-col-title preparing-title">
             Preparando <span className="count">{preparing.length}</span>
           </h3>
           <div className="live-col-body">
-            {preparing.map(order => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onUpdateStatus={onUpdateStatus}
-                onDelete={onDelete}
-              />
-            ))}
+              {preparing.map(order => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onUpdateStatus={onUpdateStatus}
+                  onDelete={onDelete}
+                  onEdit={onEdit}
+                />
+              ))}
           </div>
         </div>
+      </div>
+
+      <div className="active-total">
+        <span>Total activos:</span>
+        <strong>{formatCurrency(activeTotal)}</strong>
       </div>
     </div>
   );
 }
 
-function OrderCard({ order, onUpdateStatus }) {
+/** Tarjeta individual de pedido activo con info del cliente, items, tiempo transcurrido y acción */
+function OrderCard({ order, onUpdateStatus, onEdit }) {
   const total = order.items.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity, 0
   );
 
+  // Tiempo transcurrido desde la creación, actualizado cada 30 segundos
   const [timeStr, setTimeStr] = useState("");
 
   useEffect(() => {
@@ -130,15 +162,51 @@ function OrderCard({ order, onUpdateStatus }) {
 
       <div className="live-card-footer">
         <strong className="live-total">{formatCurrency(total)}</strong>
-        {order.status !== "delivered" && NEXT_STATUS[order.status] && (
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={() => onUpdateStatus(order.id, NEXT_STATUS[order.status])}
-          >
-            {STATUS_LABELS[NEXT_STATUS[order.status]]}
-          </button>
-        )}
+        <div className="order-actions">
+          {onEdit && (
+            <button className="btn btn-sm btn-outline" onClick={() => onEdit(order)}>
+              Editar
+            </button>
+          )}
+          {order.status !== "delivered" && NEXT_STATUS[order.status] && (
+            <button
+              className="btn btn-sm btn-primary"
+              onClick={() => onUpdateStatus(order.id, NEXT_STATUS[order.status])}
+            >
+              {STATUS_LABELS[NEXT_STATUS[order.status]]}
+            </button>
+          )}
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** Resumen de producción: total de cada producto en pedidos activos */
+function ProductionSummary({ orders }) {
+  const summary = {};
+  for (const order of orders) {
+    for (const item of order.items) {
+      summary[item.product] = (summary[item.product] || 0) + item.quantity;
+    }
+  }
+
+  const entries = Object.entries(summary);
+  if (entries.length === 0) return null;
+
+  const total = Object.values(summary).reduce((s, q) => s + q, 0);
+
+  return (
+    <div className="production-summary">
+      <span className="prod-label">Producción</span>
+      <div className="prod-items">
+        {entries.map(([product, qty]) => (
+          <span key={product} className="prod-item">
+            {product}: <strong>{qty}</strong>
+          </span>
+        ))}
+      </div>
+      <span className="prod-total">Total: <strong>{total}</strong></span>
     </div>
   );
 }

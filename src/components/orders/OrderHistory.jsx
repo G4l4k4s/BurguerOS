@@ -1,6 +1,9 @@
+// Historial completo de pedidos con filtros por estado y acciones (avanzar estado, eliminar)
+
 import { useState } from "react";
 import { formatCurrency, formatDate } from "../../utils/helpers";
 
+// Etiquetas y clases CSS para cada estado de pedido
 const STATUS_LABELS = {
   pending: "Pendiente",
   preparing: "Preparando",
@@ -15,12 +18,14 @@ const STATUS_CLASSES = {
   delivered: "badge-default",
 };
 
+// Transiciones de estado disponibles desde cada estado
 const NEXT_STATUS = {
   pending: "preparing",
   preparing: "ready",
   ready: "delivered",
 };
 
+// Opciones de filtro para la barra de filtros
 const FILTERS = [
   { key: "all", label: "Todos" },
   { key: "pending", label: "Pendientes" },
@@ -29,9 +34,10 @@ const FILTERS = [
   { key: "delivered", label: "Entregados" },
 ];
 
-export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
+export default function OrderHistory({ orders, onUpdateStatus, onDelete, onEdit }) {
   const [filter, setFilter] = useState("all");
 
+  // Filtra los pedidos según el estado seleccionado
   const filtered = filter === "all"
     ? orders
     : orders.filter(o => o.status === filter);
@@ -52,6 +58,7 @@ export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
         <span className="badge badge-default">{filtered.length} de {orders.length}</span>
       </div>
 
+      {/* Barra de filtros por estado */}
       <div className="filter-bar">
         {FILTERS.map(f => (
           <button
@@ -74,6 +81,7 @@ export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
 
           return (
             <div key={order.id} className={`order-card ${order.source === "whatsapp" ? "from-whatsapp" : ""}`}>
+              {/* Cabecera: cliente, badges de estado/fuente/teléfono, fecha */}
               <div className="order-card-header">
                 <div>
                   <strong>{order.client}</strong>
@@ -91,10 +99,12 @@ export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
               </div>
 
               <p className="order-address">{order.address}</p>
+              {/* Para pedidos WhatsApp, muestra el mensaje original como nota */}
               {order.notes && order.source === "whatsapp" && (
                 <p className="order-notes">💬 {order.notes}</p>
               )}
 
+              {/* Lista de items del pedido */}
               <div className="item-list">
                 {order.items.map((item, i) => (
                   <div key={item.id || i} className="item-row">
@@ -110,9 +120,18 @@ export default function OrderHistory({ orders, onUpdateStatus, onDelete }) {
                 ))}
               </div>
 
+              {/* Footer: total y botones de acción */}
               <div className="order-card-footer">
                 <strong>{formatCurrency(orderTotal)}</strong>
                 <div className="order-actions">
+                  {onEdit && (
+                    <button
+                      className="btn btn-sm btn-outline"
+                      onClick={() => onEdit(order)}
+                    >
+                      Editar
+                    </button>
+                  )}
                   {order.status !== "delivered" && (
                     <button
                       className="btn btn-sm btn-primary"

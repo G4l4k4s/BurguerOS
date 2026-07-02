@@ -1,14 +1,60 @@
-const PRODUCT_KEYWORDS = {
-  "pulled pork": { name: "Pulled Pork", price: 12000 },
-  "pulled": { name: "Pulled Pork", price: 12000 },
-  "pork": { name: "Pulled Pork", price: 12000 },
-  "chicharrón": { name: "Chicharrón", price: 12000 },
-  "chicharron": { name: "Chicharrón", price: 12000 },
-  "chicha": { name: "Chicharrón", price: 12000 },
-  "vegetariana": { name: "Vegetariana", price: 12000 },
-  "vegeta": { name: "Vegetariana", price: 12000 },
-  "veggie": { name: "Vegetariana", price: 12000 },
-};
+// Parseador NLP (Natural Language Processing) para mensajes de WhatsApp
+// Extrae: productos del menú, nombre del cliente, dirección de entrega y modificaciones
+
+import { readFileSync, existsSync } from "fs";
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const PRODUCTS_PATH = resolve(__dirname, "data", "products.json");
+
+let _cachedProducts = null;
+let _cachedKeywordMap = null;
+let _cachedDefaultProduct = null;
+let _cacheTime = 0;
+const CACHE_TTL = 5000;
+
+function loadProducts() {
+  const mtime = existsSync(PRODUCTS_PATH) ? Date.now() : 0;
+  if (_cachedProducts && mtime - _cacheTime < CACHE_TTL) return _cachedProducts;
+  if (!existsSync(PRODUCTS_PATH)) {
+    _cachedProducts = [];
+    _cacheTime = Date.now();
+    return _cachedProducts;
+  }
+  _cachedProducts = JSON.parse(readFileSync(PRODUCTS_PATH, "utf-8"));
+  _cacheTime = Date.now();
+  _cachedKeywordMap = null;
+  _cachedDefaultProduct = null;
+  return _cachedProducts;
+}
+
+function buildKeywordMap() {
+  if (_cachedKeywordMap) return _cachedKeywordMap;
+  const products = loadProducts();
+  const map = {};
+  for (const p of products) {
+    if (p.type !== "final") continue;
+    const keywords = [p.name.toLowerCase()];
+    if (p.id === "pulled_pork") keywords.push("pulled", "pork");
+    if (p.id === "chicharron") keywords.push("chicharrón", "chicha");
+    if (p.id === "vegetariana") keywords.push("vegeta", "veggie");
+    if (p.id === "mexicana") keywords.push("mexi");
+    for (const kw of keywords) {
+      map[kw] = { name: p.name, price: p.salePrice || 0 };
+    }
+  }
+  _cachedKeywordMap = map;
+  return map;
+}
+
+function getDefaultProduct() {
+  if (_cachedDefaultProduct) return _cachedDefaultProduct;
+  const products = loadProducts();
+  _cachedDefaultProduct = products.find(p => p.type === "final") || null;
+  return _cachedDefaultProduct;
+}
 
 function extractCustomerName(text) {
   const namePatterns = [
@@ -24,8 +70,8 @@ function extractCustomerName(text) {
 
 function extractAddress(text) {
   const addressPatterns = [
-    /(?:dirección|dir|direccion|dirección:\s*|dir:\s*)([^,;]+)/i,
-    /(?:para\s+la\s+)((?:calle|cra|carrera|kr|kra|av|avenida|av|diagonal|transversal|clle|cal)\s*\d+[^,;]*(?:#\s*\d+\s*[-–—]\s*\d+)?(?:[^,;]*)?)/i,
+    /(?:dirección|dir|direccion)\s*:\s*([^,;]+)/i,
+    /(?:para\s+la\s+)((?:calle|cra|carrera|kr|kra|av|avenida|diagonal|transversal|clle|cal)\s*\d+[^,;]*(?:#\s*\d+\s*[-–—]\s*\d+)?(?:[^,;]*)?)/i,
     /(?:envío|entrega|domicilio|llevar\s+a|para\s+)((?:calle|cra|carrera|kr|kra|av|avenida|clle|cal|diagonal|transversal)\s*\d+[^,;]*(?:#\s*\d+\s*[-–—]\s*\d+)?(?:[^,;]*)?)/i,
     /(?:cra?\.?\s*\d+\s*#\s*\d+\s*[-–—]\s*\d+)|(?:calle\s*\d+\s*#\s*\d+\s*[-–—]\s*\d+)|(?:cll?\s*\d+\s*#\s*\d+\s*[-–—]\s*\d+)|(?:kr?\s*\d+\s*#\s*\d+\s*[-–—]\s*\d+)/i,
     /(?:carrera\s*\d+\s*#\s*\d+\s*[-–—]\s*\d+)/i,
@@ -38,10 +84,11 @@ function extractAddress(text) {
 }
 
 function extractItems(text) {
+  const PRODUCT_KEYWORDS = buildKeywordMap();
   const items = [];
   const productKeys = Object.keys(PRODUCT_KEYWORDS).sort((a, b) => b.length - a.length);
-
   const seen = new Set();
+  const globalMods = extractModifications(text);
 
   for (const keyword of productKeys) {
     const product = PRODUCT_KEYWORDS[keyword];
@@ -61,27 +108,27 @@ function extractItems(text) {
 
     if (qty !== null) {
       seen.add(key);
-      const mods = extractModifications(text);
       items.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
         product: product.name,
         quantity: qty,
         unitPrice: product.price,
-        modifications: mods,
+        modifications: globalMods,
       });
     }
   }
 
   if (items.length === 0) {
-    const genericItemPattern = /(\d+)\s*(?:de\s*)?(hamburguesa|burger|sandwich|sanduche|sandwich|perro|hot dog)/gi;
+      const genericItemPattern = /(\d+)\s*(?:de\s*)?(hamburguesa|burger|sandwich|sanduche|sandwich|perro|hot dog)/gi;
     let match;
     while ((match = genericItemPattern.exec(text)) !== null) {
+      const defaultProduct = getDefaultProduct();
       items.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 9) + Math.random().toString(36).slice(2, 5),
-        product: "Pulled Pork",
+        product: defaultProduct ? defaultProduct.name : "Pulled Pork",
         quantity: parseInt(match[1]),
-        unitPrice: 12000,
-        modifications: "Producto no identificado, se asigna Pulled Pork por defecto",
+        unitPrice: defaultProduct ? defaultProduct.salePrice || 12000 : 12000,
+        modifications: "Producto no identificado, se asigna por defecto",
       });
     }
   }
@@ -93,13 +140,10 @@ function extractModifications(text) {
   const mods = [];
 
   const modPatterns = [
-    /sin\s+(\w+)/gi,
-    /extra\s+(\w+)/gi,
-    /con\s+(\w+)/gi,
-    /poco\s+(\w+)/gi,
-    /mucho\s+(\w+)/gi,
-    /sin\s+(cebolla|queso|tomate|lechuga|salsa|mayonesa|mostaza|kétchup|ketchup)/gi,
-    /extra\s+(cebolla|queso|tomate|lechuga|salsa|carne|pollo|tocineta|tocino)/gi,
+    /sin\s+(cebolla|queso|tomate|lechuga|salsa|mayonesa|mostaza|kétchup|ketchup|carne|pollo|tocineta|tocino|pan)/gi,
+    /extra\s+(cebolla|queso|tomate|lechuga|salsa|carne|pollo|tocineta|tocino|pan|verduras|champiñones)/gi,
+    /poco\s+(cebolla|queso|tomate|lechuga|salsa|sal|picante)/gi,
+    /mucho\s+(cebolla|queso|tomate|lechuga|salsa|carne|pollo)/gi,
   ];
 
   for (const pattern of modPatterns) {
@@ -113,27 +157,3 @@ function extractModifications(text) {
 }
 
 export { extractItems, extractCustomerName, extractAddress, extractModifications };
-
-export function parseWhatsAppMessage(messageBody, senderNumber, senderName) {
-  const text = messageBody.trim();
-  if (!text) return null;
-
-  const items = extractItems(text);
-  const address = extractAddress(text);
-  const customerName = extractCustomerName(text) || senderName || "Cliente WhatsApp";
-  const notes = text.replace(/\s+/g, " ").trim();
-
-  if (items.length === 0) return null;
-
-  return {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
-    client: customerName,
-    address,
-    items,
-    status: "pending",
-    source: "whatsapp",
-    senderNumber,
-    notes,
-    createdAt: Date.now(),
-  };
-}

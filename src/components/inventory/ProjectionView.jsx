@@ -1,24 +1,33 @@
-import { useState, useCallback } from "react";
+// Calculadora de proyección de insumos: cuánto ingrediente se necesita para producir X cantidades
+// Compara el requerido contra el stock actual y muestra qué falta por comprar
+
+import { useState, useEffect, useCallback } from "react";
 import * as api from "../../services/api";
 
-const PRODUCTS = [
-  { name: "Pulled Pork", price: 12000 },
-  { name: "Chicharrón", price: 12000 },
-  { name: "Vegetariana", price: 12000 },
-];
-
 export default function ProjectionView({ orders }) {
-  const [quantities, setQuantities] = useState(() => Object.fromEntries(PRODUCTS.map(p => [p.name, 0])));
+  const [products, setProducts] = useState([]);
+  const [quantities, setQuantities] = useState({});
   const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api.getProducts("final").then(list => {
+      setProducts(list);
+      setQuantities(Object.fromEntries(list.map(p => [p.name, 0])));
+    }).catch(() => console.warn("Error al cargar productos"));
+  }, []);
 
   const activeProducts = Object.entries(quantities).filter(([, qty]) => qty > 0);
   const hasValues = activeProducts.length > 0;
 
   const prefetchFromOrders = () => {
+    if (!orders) return;
     const q = {};
-    for (const p of PRODUCTS) q[p.name] = 0;
+    for (const p of products) q[p.name] = 0;
     for (const o of orders) {
-      if (q[o.product] !== undefined) q[o.product] += o.quantity;
+      for (const item of o.items) {
+        if (q[item.product] !== undefined) q[item.product] += item.quantity;
+      }
     }
     setQuantities(q);
   };
@@ -28,12 +37,14 @@ export default function ProjectionView({ orders }) {
       .filter(([, q]) => q > 0)
       .map(([product, qty]) => ({ product, qty }));
     if (ordersList.length === 0) return;
+    setLoading(true);
     try {
       const data = await api.projectIngredients(ordersList);
       setResult(data);
     } catch {
       alert("Error al calcular proyección");
     }
+    setLoading(false);
   }, [quantities]);
 
   return (
@@ -44,8 +55,8 @@ export default function ProjectionView({ orders }) {
       </div>
 
       <div className="project-grid">
-        {PRODUCTS.map(p => (
-          <div key={p.name} className="project-item">
+        {products.map(p => (
+          <div key={p.id} className="project-item">
             <label>{p.name}</label>
             <input
               type="number"
@@ -59,8 +70,8 @@ export default function ProjectionView({ orders }) {
       </div>
 
       <div className="project-actions">
-        <button className="btn btn-primary" onClick={handleProject} disabled={!hasValues}>
-          Calcular
+        <button className="btn btn-primary" onClick={handleProject} disabled={!hasValues || loading}>
+          {loading ? "Calculando..." : "Calcular"}
         </button>
         {orders && orders.length > 0 && (
           <button className="btn btn-outline" onClick={prefetchFromOrders}>

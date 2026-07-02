@@ -1,5 +1,11 @@
+// Persistencia local de pedidos en localStorage (estrategia offline-first)
+// Los pedidos se guardan localmente y se sincronizan con el servidor cuando está disponible
+
 const ORDERS_KEY = 'burgeros_orders';
 
+/** Carga los pedidos guardados en localStorage
+ * Si no hay datos o hay un error, retorna un array vacío
+ */
 export function loadOrders() {
   try {
     const data = localStorage.getItem(ORDERS_KEY);
@@ -9,6 +15,9 @@ export function loadOrders() {
   }
 }
 
+/** Guarda la lista de pedidos en localStorage
+ * @param {Array} orders - Lista de pedidos a persistir
+ */
 export function saveOrders(orders) {
   try {
     localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
@@ -16,26 +25,3 @@ export function saveOrders(orders) {
     console.error('Error saving orders:', e);
   }
 }
-
-export function updateOrderStatus(orderId, status) {
-  const orders = loadOrders();
-  const updated = orders.map(o =>
-    o.id === orderId ? { ...o, status } : o
-  );
-  saveOrders(updated);
-  return updated;
-}
-
-export function deleteOrder(orderId) {
-  const orders = loadOrders();
-  const filtered = orders.filter(o => o.id !== orderId);
-  saveOrders(filtered);
-  return filtered;
-}
-
-export const STATUS = {
-  PENDING: 'pending',
-  PREPARING: 'preparing',
-  READY: 'ready',
-  DELIVERED: 'delivered',
-};

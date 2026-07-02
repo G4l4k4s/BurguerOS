@@ -1,3 +1,4 @@
+// Configuración de Vite con React, PWA (vite-plugin-pwa) y proxy al backend
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -5,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [
     react(),
+    // Plugin PWA: genera service worker y manifest para instalación como app
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
@@ -31,6 +33,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,json}'],
         runtimeCaching: [
           {
+            // Cachea las respuestas de la API con estrategia NetworkFirst
             urlPattern: /^https?:\/\/localhost:3001\/api\/.*/i,
             handler: 'NetworkFirst',
             options: {
@@ -43,6 +46,7 @@ export default defineConfig({
     }),
   ],
   server: {
+    // Proxy: las peticiones a /api se redirigen al servidor backend en :3001
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
